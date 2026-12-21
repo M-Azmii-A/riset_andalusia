@@ -1,0 +1,519 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'aziazizi16@gmail.com'
+      );
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isRequiredString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidSafeUrl(url) {
+      return url is string && url.size() <= 500 && (
+        url == '' ||
+        url.matches('^https?://.+')
+      );
+    }
+
+    function isValidProposalStage(stage) {
+      return stage is map &&
+        stage.keys().hasAll(['label', 'state']) &&
+        stage.keys().hasOnly(['label', 'state', 'date']) &&
+        isRequiredString(stage.label, 1, 60) &&
+        stage.state in ['done', 'active', 'pending', 'rejected'] &&
+        (!('date' in stage) || isOptionalString(stage.date, 40));
+    }
+
+    function isValidFundingTrack(track) {
+      return track is map &&
+        track.keys().hasAll(['dppm', 'dau', 'cair']) &&
+        track.keys().hasOnly(['dppm', 'dau', 'cair']) &&
+        track.dppm in ['done', 'active', 'pending'] &&
+        track.dau in ['done', 'active', 'pending'] &&
+        track.cair in ['done', 'active', 'pending'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'role', 'nidn', 'email', 'phone',
+          'jabatanFungsional', 'skJabatan', 'prodi', 'scholarId',
+          'mfaEnabled', 'hasSeeded', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'displayName', 'role', 'nidn', 'email', 'phone',
+          'jabatanFungsional', 'skJabatan', 'prodi', 'scholarId',
+          'mfaEnabled', 'hasSeeded', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isRequiredString(data.displayName, 1, 160) &&
+        data.role in ['Dosen', 'Reviewer', 'Kaprodi'] &&
+        isOptionalString(data.nidn, 40) &&
+        isRequiredString(data.email, 3, 160) &&
+        isOptionalString(data.phone, 40) &&
+        isOptionalString(data.jabatanFungsional, 100) &&
+        isOptionalString(data.skJabatan, 100) &&
+        isRequiredString(data.prodi, 1, 100) &&
+        isOptionalString(data.scholarId, 80) &&
+        data.mfaEnabled is bool &&
+        data.hasSeeded is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProposal(data) {
+      return data.keys().hasAll([
+          'ownerId', 'kind', 'judul', 'ketua', 'nidn', 'prodi', 'tahun',
+          'semester', 'jenis', 'status', 'tanggalPengajuan', 'abstrak',
+          'anggaran', 'timeline', 'pencairan', 'hasPublikasi',
+          'isCairSelesai', 'hasKontrak', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'kind', 'judul', 'ketua', 'nidn', 'prodi', 'tahun',
+          'semester', 'jenis', 'status', 'tanggalPengajuan', 'abstrak',
+          'anggaran', 'timeline', 'pencairan', 'hasPublikasi',
+          'isCairSelesai', 'hasKontrak', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.kind in ['penelitian', 'pengabdian'] &&
+        isRequiredString(data.judul, 3, 320) &&
+        isRequiredString(data.ketua, 1, 160) &&
+        isOptionalString(data.nidn, 40) &&
+        isRequiredString(data.prodi, 1, 100) &&
+        isOptionalString(data.tahun, 20) &&
+        data.semester in ['Ganjil', 'Genap'] &&
+        isRequiredString(data.jenis, 1, 100) &&
+        data.status in ['Approved DPPM', 'Rejected DPPM', 'Waiting', 'Revision', 'Revised'] &&
+        isOptionalString(data.tanggalPengajuan, 40) &&
+        isOptionalString(data.abstrak, 2000) &&
+        (data.anggaran is number && data.anggaran >= 0 && data.anggaran <= 10000000000) &&
+        data.timeline is map &&
+        data.timeline.keys().hasAll(['pengajuan', 'statusProdi', 'proposal', 'statusDppm', 'laporanAkhir']) &&
+        data.timeline.keys().hasOnly(['pengajuan', 'statusProdi', 'proposal', 'statusDppm', 'laporanAkhir']) &&
+        isValidProposalStage(data.timeline.pengajuan) &&
+        isValidProposalStage(data.timeline.statusProdi) &&
+        isValidProposalStage(data.timeline.proposal) &&
+        isValidProposalStage(data.timeline.statusDppm) &&
+        isValidProposalStage(data.timeline.laporanAkhir) &&
+        data.pencairan is map &&
+        data.pencairan.keys().hasAll(['publikasi', 'proposal1', 'proposal2']) &&
+        data.pencairan.keys().hasOnly(['publikasi', 'proposal1', 'proposal2']) &&
+        isValidFundingTrack(data.pencairan.publikasi) &&
+        isValidFundingTrack(data.pencairan.proposal1) &&
+        isValidFundingTrack(data.pencairan.proposal2) &&
+        data.hasPublikasi is bool &&
+        data.isCairSelesai is bool &&
+        data.hasKontrak is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasAll([
+          'ownerId', 'judul', 'kategori', 'jenisPenerbit', 'penerbit', 'isbn',
+          'pengusul', 'prodi', 'tahun', 'tglPengajuan', 'status',
+          'catatanRevisi', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'judul', 'kategori', 'jenisPenerbit', 'penerbit', 'isbn',
+          'pengusul', 'prodi', 'tahun', 'tglPengajuan', 'status',
+          'catatanRevisi', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isRequiredString(data.judul, 3, 300) &&
+        isRequiredString(data.kategori, 1, 80) &&
+        isRequiredString(data.jenisPenerbit, 1, 80) &&
+        isOptionalString(data.penerbit, 160) &&
+        isOptionalString(data.isbn, 60) &&
+        isRequiredString(data.pengusul, 1, 160) &&
+        isRequiredString(data.prodi, 1, 100) &&
+        isOptionalString(data.tahun, 20) &&
+        isOptionalString(data.tglPengajuan, 40) &&
+        data.status in [
+          'On Process Kaprodi',
+          'Revision Prodi/KPPMF',
+          'On Process KPPMF',
+          'On Process DPPM',
+          'On Process DAU',
+          'Selesai DAU'
+        ] &&
+        isOptionalString(data.catatanRevisi, 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublication(data) {
+      return data.keys().hasAll([
+          'ownerId', 'judul', 'namaJurnal', 'volume', 'nomor', 'halaman',
+          'tahun', 'jenis', 'indeksasi', 'tanggalTerbit', 'link',
+          'penulis', 'doi', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'judul', 'namaJurnal', 'volume', 'nomor', 'halaman',
+          'tahun', 'jenis', 'indeksasi', 'tanggalTerbit', 'link',
+          'penulis', 'doi', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isRequiredString(data.judul, 3, 320) &&
+        isRequiredString(data.namaJurnal, 1, 200) &&
+        isOptionalString(data.volume, 30) &&
+        isOptionalString(data.nomor, 30) &&
+        isOptionalString(data.halaman, 40) &&
+        isOptionalString(data.tahun, 10) &&
+        data.jenis in ['Penelitian', 'Pengabdian'] &&
+        isRequiredString(data.indeksasi, 1, 120) &&
+        isOptionalString(data.tanggalTerbit, 40) &&
+        isValidSafeUrl(data.link) &&
+        isOptionalString(data.penulis, 300) &&
+        isOptionalString(data.doi, 160) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecognition(data) {
+      return data.keys().hasAll([
+          'ownerId', 'tipe', 'kategori', 'milik', 'judul', 'prodi',
+          'tahun', 'nomorSertifikat', 'keterangan', 'link', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'tipe', 'kategori', 'milik', 'judul', 'prodi',
+          'tahun', 'nomorSertifikat', 'keterangan', 'link', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.tipe in ['rekognisi', 'buku', 'hki'] &&
+        isRequiredString(data.kategori, 1, 100) &&
+        isRequiredString(data.milik, 1, 100) &&
+        isRequiredString(data.judul, 3, 300) &&
+        isRequiredString(data.prodi, 1, 100) &&
+        isOptionalString(data.tahun, 10) &&
+        isOptionalString(data.nomorSertifikat, 120) &&
+        isOptionalString(data.keterangan, 1000) &&
+        isValidSafeUrl(data.link) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'ownerId', 'judulProposal', 'pengusul', 'prodi', 'skema',
+          'tanggalTugas', 'tenggat', 'status', 'rekomendasi',
+          'skorSubstansi', 'skorMetodologi', 'skorLuaran', 'catatan',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'judulProposal', 'pengusul', 'prodi', 'skema',
+          'tanggalTugas', 'tenggat', 'status', 'rekomendasi',
+          'skorSubstansi', 'skorMetodologi', 'skorLuaran', 'catatan',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isRequiredString(data.judulProposal, 3, 320) &&
+        isRequiredString(data.pengusul, 1, 160) &&
+        isOptionalString(data.prodi, 100) &&
+        isOptionalString(data.skema, 100) &&
+        isOptionalString(data.tanggalTugas, 40) &&
+        isOptionalString(data.tenggat, 40) &&
+        data.status in ['aktif', 'selesai'] &&
+        data.rekomendasi in ['Menunggu', 'Setujui', 'Revisi', 'Tolak'] &&
+        (data.skorSubstansi is number && data.skorSubstansi >= 0 && data.skorSubstansi <= 100) &&
+        (data.skorMetodologi is number && data.skorMetodologi >= 0 && data.skorMetodologi <= 100) &&
+        (data.skorLuaran is number && data.skorLuaran >= 0 && data.skorLuaran <= 100) &&
+        isOptionalString(data.catatan, 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+          'ownerId', 'judul', 'deskripsi', 'kategori', 'tujuan', 'status',
+          'namaPengirim', 'namaLampiran', 'tanggalLabel', 'messageCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'judul', 'deskripsi', 'kategori', 'tujuan', 'status',
+          'namaPengirim', 'namaLampiran', 'tanggalLabel', 'messageCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isRequiredString(data.judul, 3, 240) &&
+        isRequiredString(data.deskripsi, 3, 2000) &&
+        data.kategori in ['Penelitian', 'Pengabdian', 'Buku', 'Publikasi', 'Rekognisi', 'Akun & MFA', 'Teknis Sistem'] &&
+        data.tujuan in ['Prodi', 'KPPMF', 'DPPM', 'DAU', 'IT Helpdesk'] &&
+        data.status in ['menunggu', 'diproses', 'selesai'] &&
+        isOptionalString(data.namaPengirim, 160) &&
+        isOptionalString(data.namaLampiran, 200) &&
+        isOptionalString(data.tanggalLabel, 40) &&
+        (data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 5000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicketMessage(data) {
+      return data.keys().hasAll(['ownerId', 'senderName', 'senderRole', 'body', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'senderName', 'senderRole', 'body', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        isRequiredString(data.senderName, 1, 160) &&
+        data.senderRole in ['Dosen', 'Unit Terkait'] &&
+        isRequiredString(data.body, 1, 2000) &&
+        data.createdAt is timestamp;
+    }
+
+    // Admin registry (read-only for owner)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // User profile & PII (owner or admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().role == 'Dosen' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidUserProfile(incoming()) &&
+        isValidId(userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'nidn', 'email', 'phone', 'jabatanFungsional',
+              'skJabatan', 'prodi', 'scholarId', 'mfaEnabled', 'hasSeeded', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Proposals (Penelitian & Pengabdian)
+    match /proposals/{proposalId} {
+      allow get: if isValidId(proposalId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(proposalId) &&
+        isValidProposal(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidProposal(incoming()) &&
+        isValidId(proposalId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().kind == existing().kind &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'judul', 'ketua', 'nidn', 'prodi', 'tahun', 'semester', 'jenis',
+              'status', 'tanggalPengajuan', 'abstrak', 'anggaran', 'timeline',
+              'pencairan', 'hasPublikasi', 'isCairSelesai', 'hasKontrak', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerified() && isValidId(proposalId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Book submissions
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(bookId) &&
+        isValidBook(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidBook(incoming()) &&
+        isValidId(bookId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'judul', 'kategori', 'jenisPenerbit', 'penerbit', 'isbn',
+              'pengusul', 'prodi', 'tahun', 'tglPengajuan', 'status',
+              'catatanRevisi', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerified() && isValidId(bookId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Publications
+    match /publications/{pubId} {
+      allow get: if isValidId(pubId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(pubId) &&
+        isValidPublication(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidPublication(incoming()) &&
+        isValidId(pubId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'judul', 'namaJurnal', 'volume', 'nomor', 'halaman', 'tahun',
+              'jenis', 'indeksasi', 'tanggalTerbit', 'link', 'penulis', 'doi', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerified() && isValidId(pubId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Recognitions, Books & HKI
+    match /recognitions/{recId} {
+      allow get: if isValidId(recId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(recId) &&
+        isValidRecognition(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidRecognition(incoming()) &&
+        isValidId(recId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'tipe', 'kategori', 'milik', 'judul', 'prodi', 'tahun',
+              'nomorSertifikat', 'keterangan', 'link', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerified() && isValidId(recId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Review Proposal assignments (terminal state locking once selesai for non-admins)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidReview(incoming()) &&
+        isValidId(reviewId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'selesai' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'rekomendasi', 'skorSubstansi', 'skorMetodologi',
+              'skorLuaran', 'catatan', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerified() && isValidId(reviewId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Support Tickets
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidTicket(incoming()) &&
+        isValidId(ticketId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'messageCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(ticketId) && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Ticket messages subcollection (Master Gate checks parent ticket ownership)
+      match /messages/{messageId} {
+        allow get: if isValidId(ticketId) && isValidId(messageId) && isSignedIn() && (
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isValidId(ticketId) && isSignedIn() && (
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isVerified() &&
+          isValidId(ticketId) &&
+          isValidId(messageId) &&
+          isValidTicketMessage(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            get(/databases/$(database)/documents/tickets/$(ticketId)).data.ownerId == request.auth.uid || isAdmin()
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

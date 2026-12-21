@@ -1,0 +1,6 @@
+{
+  "name": "RISET STIKES Andalusia",
+  "description": "Portal Sistem Informasi Penelitian, Pengabdian kepada Masyarakat, Publikasi, Buku, Rekognisi, dan Tiket Keluhan Dosen STIKES Andalusia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

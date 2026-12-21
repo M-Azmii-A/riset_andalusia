@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil dosen STIKES Andalusia beserta informasi akademik dan preferensi keamanan MFA (PII terisolasi ke pemilik dan admin).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["Dosen", "Reviewer", "Kaprodi"] },
+        "nidn": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "jabatanFungsional": { "type": "string", "maxLength": 100 },
+        "skJabatan": { "type": "string", "maxLength": 100 },
+        "prodi": { "type": "string", "maxLength": 100 },
+        "scholarId": { "type": "string", "maxLength": 80 },
+        "mfaEnabled": { "type": "boolean" },
+        "hasSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "role", "email", "prodi", "mfaEnabled", "hasSeeded", "createdAt", "updatedAt"]
+    },
+    "Proposal": {
+      "title": "Proposal",
+      "description": "Usulan Penelitian atau Pengabdian kepada Masyarakat (PkM) dosen STIKES Andalusia.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["penelitian", "pengabdian"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 320 },
+        "ketua": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "nidn": { "type": "string", "maxLength": 40 },
+        "prodi": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tahun": { "type": "string", "maxLength": 20 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "jenis": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["Approved DPPM", "Rejected DPPM", "Waiting", "Revision", "Revised"] },
+        "tanggalPengajuan": { "type": "string", "maxLength": 40 },
+        "abstrak": { "type": "string", "maxLength": 2000 },
+        "anggaran": { "type": "number" },
+        "timeline": { "type": "object" },
+        "pencairan": { "type": "object" },
+        "hasPublikasi": { "type": "boolean" },
+        "isCairSelesai": { "type": "boolean" },
+        "hasKontrak": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "judul", "ketua", "nidn", "prodi", "tahun", "semester", "jenis", "status", "tanggalPengajuan", "abstrak", "anggaran", "timeline", "pencairan", "hasPublikasi", "isCairSelesai", "hasKontrak", "createdAt", "updatedAt"]
+    },
+    "BookSubmission": {
+      "title": "BookSubmission",
+      "description": "Pengajuan karya buku dosen dengan alur verifikasi berjenjang Kaprodi, KPPMF, DPPM, dan DAU.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "kategori": { "type": "string", "maxLength": 80 },
+        "jenisPenerbit": { "type": "string", "maxLength": 80 },
+        "penerbit": { "type": "string", "maxLength": 160 },
+        "isbn": { "type": "string", "maxLength": 60 },
+        "pengusul": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "prodi": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tahun": { "type": "string", "maxLength": 20 },
+        "tglPengajuan": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["On Process Kaprodi", "Revision Prodi/KPPMF", "On Process KPPMF", "On Process DPPM", "On Process DAU", "Selesai DAU"] },
+        "catatanRevisi": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "judul", "kategori", "jenisPenerbit", "penerbit", "isbn", "pengusul", "prodi", "tahun", "tglPengajuan", "status", "catatanRevisi", "createdAt", "updatedAt"]
+    },
+    "Publication": {
+      "title": "Publication",
+      "description": "Riwayat publikasi ilmiah dosen (jurnal, prosiding, buku ajar).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 320 },
+        "namaJurnal": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "volume": { "type": "string", "maxLength": 30 },
+        "nomor": { "type": "string", "maxLength": 30 },
+        "halaman": { "type": "string", "maxLength": 40 },
+        "tahun": { "type": "string", "maxLength": 10 },
+        "jenis": { "type": "string", "enum": ["Penelitian", "Pengabdian"] },
+        "indeksasi": { "type": "string", "maxLength": 120 },
+        "tanggalTerbit": { "type": "string", "maxLength": 40 },
+        "link": { "type": "string", "maxLength": 500 },
+        "penulis": { "type": "string", "maxLength": 300 },
+        "doi": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "judul", "namaJurnal", "volume", "nomor", "halaman", "tahun", "jenis", "indeksasi", "tanggalTerbit", "link", "penulis", "doi", "createdAt", "updatedAt"]
+    },
+    "Recognition": {
+      "title": "Recognition",
+      "description": "Data Rekognisi akademik, luaran Buku, dan Hak Kekayaan Intelektual (HKI).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tipe": { "type": "string", "enum": ["rekognisi", "buku", "hki"] },
+        "kategori": { "type": "string", "maxLength": 100 },
+        "milik": { "type": "string", "maxLength": 100 },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "prodi": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tahun": { "type": "string", "maxLength": 10 },
+        "nomorSertifikat": { "type": "string", "maxLength": 120 },
+        "keterangan": { "type": "string", "maxLength": 1000 },
+        "link": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tipe", "kategori", "milik", "judul", "prodi", "tahun", "nomorSertifikat", "keterangan", "link", "createdAt", "updatedAt"]
+    },
+    "ReviewAssignment": {
+      "title": "ReviewAssignment",
+      "description": "Penugasan reviu proposal penelitian atau pengabdian bagi dosen reviewer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judulProposal": { "type": "string", "minLength": 3, "maxLength": 320 },
+        "pengusul": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "prodi": { "type": "string", "maxLength": 100 },
+        "skema": { "type": "string", "maxLength": 100 },
+        "tanggalTugas": { "type": "string", "maxLength": 40 },
+        "tenggat": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["aktif", "selesai"] },
+        "rekomendasi": { "type": "string", "enum": ["Menunggu", "Setujui", "Revisi", "Tolak"] },
+        "skorSubstansi": { "type": "number" },
+        "skorMetodologi": { "type": "number" },
+        "skorLuaran": { "type": "number" },
+        "catatan": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "judulProposal", "pengusul", "prodi", "skema", "tanggalTugas", "tenggat", "status", "rekomendasi", "skorSubstansi", "skorMetodologi", "skorLuaran", "catatan", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Tiket keluhan atau bantuan teknis/administratif dosen.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "deskripsi": { "type": "string", "minLength": 3, "maxLength": 2000 },
+        "kategori": { "type": "string", "enum": ["Penelitian", "Pengabdian", "Buku", "Publikasi", "Rekognisi", "Akun & MFA", "Teknis Sistem"] },
+        "tujuan": { "type": "string", "enum": ["Prodi", "KPPMF", "DPPM", "DAU", "IT Helpdesk"] },
+        "status": { "type": "string", "enum": ["menunggu", "diproses", "selesai"] },
+        "namaPengirim": { "type": "string", "maxLength": 160 },
+        "namaLampiran": { "type": "string", "maxLength": 200 },
+        "tanggalLabel": { "type": "string", "maxLength": 40 },
+        "messageCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "judul", "deskripsi", "kategori", "tujuan", "status", "namaPengirim", "namaLampiran", "tanggalLabel", "messageCount", "createdAt", "updatedAt"]
+    },
+    "TicketMessage": {
+      "title": "TicketMessage",
+      "description": "Pesan tindak lanjut dalam ruang percakapan tiket keluhan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "senderRole": { "type": "string", "enum": ["Dosen", "Unit Terkait"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "senderName", "senderRole", "body", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Dokumen profil dosen (hanya dapat dibaca/diubah pemilik akun atau admin)."
+    },
+    "/admins/{userId}": {
+      "schema": "object",
+      "description": "Daftar UID administrator terverifikasi (read-only bagi pemilik)."
+    },
+    "/proposals/{proposalId}": {
+      "schema": { "$ref": "Proposal" },
+      "description": "Usulan penelitian dan pengabdian kepada masyarakat milik dosen."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "BookSubmission" },
+      "description": "Pengajuan karya buku dosen dengan tahapan verifikasi berjenjang."
+    },
+    "/publications/{pubId}": {
+      "schema": { "$ref": "Publication" },
+      "description": "Repositori jurnal dan publikasi ilmiah dosen."
+    },
+    "/recognitions/{recId}": {
+      "schema": { "$ref": "Recognition" },
+      "description": "Data rekognisi, luaran buku, dan HKI dosen."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "ReviewAssignment" },
+      "description": "Tugas review proposal milik dosen reviewer."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "SupportTicket" },
+      "description": "Tiket keluhan dan bantuan akademik dosen."
+    },
+    "/tickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "TicketMessage" },
+      "description": "Pesan tindak lanjut di bawah tiket keluhan induk."
+    }
+  }
+}
